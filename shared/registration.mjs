@@ -73,7 +73,8 @@ export function validateRegistrationPayload(raw) {
 
     validateText(errors, `${prefix}.realName`, realName, "姓名", FIELD_LIMITS.name);
     validateText(errors, `${prefix}.email`, email, "邮箱", FIELD_LIMITS.email);
-    validateText(errors, `${prefix}.qq`, qq, "QQ 号", FIELD_LIMITS.qq);
+    // QQ 号仅对个人报名者和团队队长（第一位成员）必填，团队其他成员选填。
+    validateText(errors, `${prefix}.qq`, qq, "QQ 号", FIELD_LIMITS.qq, index === 0);
     validateText(errors, `${prefix}.organization`, organization, "学校或组织", FIELD_LIMITS.organization, false);
 
     if (email && !EMAIL_PATTERN.test(email)) {

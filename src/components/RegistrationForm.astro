@@ -36,6 +36,13 @@
     <p>
       请截图或抄录此编号。它仅用于联系管理员时核对报名，不能用于在线查询资料。
     </p>
+    <p class="success-group">
+      请加入活动 QQ 群：<a
+        href="https://qm.qq.com/q/PkyaqKKv0e"
+        target="_blank"
+        rel="noopener noreferrer">473238985</a
+      >，以便接收活动通知与分组安排。
+    </p>
     <dl>
       <div><dt>活动届次</dt><dd data-success-campaign></dd></div>
       <div><dt>提交时间</dt><dd data-success-time></dd></div>
@@ -70,8 +77,8 @@
             5–9 人。
           </li>
           <li>
-            报名需要提供每位成员的姓名（填中文拼音，名在前、姓在后）、邮箱和 QQ
-            号，学校或组织可以不填。所有内容请使用英文填写。
+            报名需要提供每位成员的姓名（填中文拼音，名在前、姓在后）和邮箱；个人报名者本人与团队队长的
+            QQ 号必填，团队其他成员的 QQ 号选填。学校或组织可以不填。所有内容请使用英文填写。
           </li>
           <li>
             资料仅用于本期活动报名、组队、活动联络和必要的历史核对，由项目管理员访问并长期保存。
@@ -161,7 +168,9 @@
               <p class="field-error" data-error-field="email"></p>
             </div>
             <div class="field">
-              <label for="member-1-qq">QQ 号 <small>必填</small></label>
+              <label for="member-1-qq"
+                >QQ 号 <small data-qq-hint>必填</small></label
+              >
               <input
                 id="member-1-qq"
                 data-field="qq"
@@ -259,7 +268,7 @@
           /><p class="field-error" data-error-field="email"></p>
         </div>
         <div class="field">
-          <label>QQ 号 <small>必填</small></label><input
+          <label>QQ 号 <small data-qq-hint>选填</small></label><input
             data-field="qq"
             type="text"
             maxlength="12"
@@ -407,6 +416,8 @@
           "[data-remove-member]",
         );
         if (remove) remove.disabled = cards.length <= TEAM_MIN_MEMBERS;
+        const qqHint = card.querySelector<HTMLElement>("[data-qq-hint]");
+        if (qqHint) qqHint.textContent = index === 0 ? "必填" : "选填";
       });
       teamNameWrap.hidden = !team;
       teamAuthorization.hidden = !team;

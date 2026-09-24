@@ -82,6 +82,37 @@ test("requires consent and valid member fields", () => {
   assert.ok(result.errors.some((error) => error.path === "members.0.qq"));
 });
 
+test("requires QQ for individual registrants and team captains only", () => {
+  const team = {
+    ...individualPayload(),
+    registrationType: "team",
+    teamName: "无 QQ 队",
+    members: Array.from({ length: TEAM_MAX_MEMBERS }, (_, index) => ({
+      ...member(index + 1),
+      qq: index === 0 ? member(1).qq : "",
+    })),
+    teamAuthorization: true,
+  };
+  assert.equal(validateRegistrationPayload(team).ok, true);
+
+  const missingCaptainQq = {
+    ...team,
+    members: team.members.map((entry, index) => (index === 0 ? { ...entry, qq: "" } : entry)),
+  };
+  const captainResult = validateRegistrationPayload(missingCaptainQq);
+  assert.equal(captainResult.ok, false);
+  assert.ok(captainResult.errors.some((error) => error.path === "members.0.qq"));
+  assert.ok(!captainResult.errors.some((error) => error.path === "members.1.qq"));
+
+  const individual = {
+    ...individualPayload(),
+    members: [{ ...member(), qq: "" }],
+  };
+  const individualResult = validateRegistrationPayload(individual);
+  assert.equal(individualResult.ok, false);
+  assert.ok(individualResult.errors.some((error) => error.path === "members.0.qq"));
+});
+
 test("validates idempotency keys", () => {
   assert.equal(validateIdempotencyKey("ef08e365-9b12-47ce-b998-148271acbbd6"), true);
   assert.equal(validateIdempotencyKey("short"), false);
