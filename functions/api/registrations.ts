@@ -1,4 +1,5 @@
 import {
+  INDIVIDUAL_MAX_REGISTRATIONS,
   validateIdempotencyKey,
   validateRegistrationPayload,
 } from "../../shared/registration.mjs";
@@ -90,11 +91,15 @@ export async function onRequestPost(context: PagesContext<PublicEnv>): Promise<R
   const createdAt = new Date().toISOString();
   const { registrationType, teamName } = validation.value;
   const members = validation.value.members as RegistrationMember[];
+  // 个人报名名额在插入时原子校验，避免并发下超出上限。
   const statements = [
     env.DB.prepare(
       `INSERT INTO registrations
         (id, registration_no, campaign_code, registration_type, team_name, idempotency_key, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       SELECT ?, ?, ?, ?, ?, ?, ?
+       WHERE ? = 'team'
+          OR (SELECT COUNT(*) FROM registrations
+              WHERE campaign_code = ? AND registration_type = 'individual') < ?`,
     ).bind(
       registrationId,
       registrationNumber,
@@ -103,12 +108,16 @@ export async function onRequestPost(context: PagesContext<PublicEnv>): Promise<R
       teamName || null,
       idempotencyKey,
       createdAt,
+      registrationType,
+      campaign.code,
+      INDIVIDUAL_MAX_REGISTRATIONS,
     ),
     ...members.map((member, index) =>
       env.DB.prepare(
         `INSERT INTO registration_members
           (id, registration_id, campaign_code, position, is_captain, real_name, email, email_normalized, qq, organization)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE EXISTS (SELECT 1 FROM registrations WHERE id = ?)`,
       ).bind(
         crypto.randomUUID(),
         registrationId,
@@ -120,12 +129,19 @@ export async function onRequestPost(context: PagesContext<PublicEnv>): Promise<R
         member.email,
         member.qq,
         member.organization || null,
+        registrationId,
       ),
     ),
   ];
 
+  let inserted: ExistingRegistration | null = null;
   try {
     await env.DB.batch(statements);
+    inserted = await env.DB.prepare(
+      "SELECT registration_no, created_at FROM registrations WHERE id = ?",
+    )
+      .bind(registrationId)
+      .first<ExistingRegistration>();
   } catch {
     const retryExisting = await env.DB.prepare(
       "SELECT registration_no, created_at FROM registrations WHERE campaign_code = ? AND idempotency_key = ?",
@@ -141,6 +157,13 @@ export async function onRequestPost(context: PagesContext<PublicEnv>): Promise<R
     }
     return json(
       { error: "有成员已使用该邮箱报名本期活动，请联系管理员核对。", code: "DUPLICATE_EMAIL" },
+      409,
+    );
+  }
+
+  if (!inserted) {
+    return json(
+      { error: "本期个人报名名额已满（限 50 人），请选择团队报名或关注下一期。", code: "INDIVIDUAL_FULL" },
       409,
     );
   }

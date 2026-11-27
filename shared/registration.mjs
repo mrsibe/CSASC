@@ -1,6 +1,9 @@
 export const TEAM_MIN_MEMBERS = 5;
 export const TEAM_MAX_MEMBERS = 9;
 
+// 每期个人报名名额上限（每人一条报名记录）。
+export const INDIVIDUAL_MAX_REGISTRATIONS = 50;
+
 export const FIELD_LIMITS = Object.freeze({
   name: 50,
   email: 254,

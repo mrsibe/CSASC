@@ -109,7 +109,9 @@
             checked
           />
           <span
-            ><strong>个人报名</strong><small>由活动志愿者协助组队</small></span
+            ><strong>个人报名</strong><small data-individual-hint
+              >由活动志愿者协助组队</small
+            ></span
           >
         </label>
         <label>
@@ -305,6 +307,12 @@
     activityEndsAt: string;
     isOpen: boolean;
     status: "open" | "not_started" | "closed" | "configuration_error";
+    teamMinMembers: number;
+    teamMaxMembers: number;
+    individualLimit: number;
+    individualCount: number | null;
+    individualRemaining: number | null;
+    individualFull: boolean;
     turnstileSiteKey: string;
   };
   type FieldError = { path: string; message: string };
@@ -439,6 +447,32 @@
       }
       clearErrors();
       updateMembers();
+    }
+
+    function applyIndividualSlots() {
+      const hint = root.querySelector<HTMLElement>("[data-individual-hint]");
+      const individualRadio = form.querySelector<HTMLInputElement>(
+        'input[name="registrationType"][value="individual"]',
+      );
+      if (!hint || !individualRadio) return;
+      const full = config?.individualFull === true;
+      if (full) {
+        hint.textContent = "本期名额已满，请选择团队报名";
+      } else if (config && config.individualRemaining !== null) {
+        hint.textContent = `由活动志愿者协助组队 · 剩余 ${config.individualRemaining} 个名额`;
+      } else {
+        hint.textContent = "由活动志愿者协助组队";
+      }
+      individualRadio.disabled = full;
+      if (full && registrationType() === "individual") {
+        const teamRadio = form.querySelector<HTMLInputElement>(
+          'input[name="registrationType"][value="team"]',
+        );
+        if (teamRadio) {
+          teamRadio.checked = true;
+          selectType();
+        }
+      }
     }
 
     function clearErrors() {
@@ -604,6 +638,7 @@
             : "待公布";
         root.querySelector<HTMLElement>("[data-activity-period]")!.textContent =
           activityPeriod;
+        applyIndividualSlots();
         if (config.isOpen) {
           intro.hidden = false;
           root.querySelector<HTMLElement>("[data-closed]")!.hidden = true;
@@ -660,6 +695,12 @@
         showErrors(validation.errors);
         return;
       }
+      if (payload.registrationType === "individual" && config?.individualFull) {
+        showSubmitError(
+          "本期个人报名名额已满，请选择团队报名或关注下一期活动。",
+        );
+        return;
+      }
       if (!turnstileToken) {
         showErrors([{ path: "turnstileToken", message: "请先完成人机验证" }]);
         return;
@@ -678,6 +719,7 @@
         });
         const result = (await response.json()) as {
           error?: string;
+          code?: string;
           fields?: FieldError[];
           registrationNumber?: string;
           submittedAt?: string;
@@ -685,6 +727,11 @@
         if (!response.ok) {
           if (result.fields?.length) showErrors(result.fields);
           showSubmitError(result.error || "提交失败，请稍后重试。");
+          if (result.code === "INDIVIDUAL_FULL" && config) {
+            config.individualFull = true;
+            config.individualRemaining = 0;
+            applyIndividualSlots();
+          }
           resetTurnstile();
           return;
         }
